@@ -8,7 +8,7 @@ const CLIENT_ID = process.env.UPSTOX_CLIENT_ID;
 const CLIENT_SECRET = process.env.UPSTOX_CLIENT_SECRET;
 const REDIRECT_URI = process.env.UPSTOX_REDIRECT_URI;
 
-const INDEX_HTML = path.join(__dirname, "public", "index.html");
+const INDEX_HTML = path.join(__dirname, "index.html");
 
 function send(res, code, obj) {
   res.statusCode = code;
