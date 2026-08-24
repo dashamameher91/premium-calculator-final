@@ -1,0 +1,11 @@
+Premium Calculator - Fixed Upstox Redirect URI
+
+Redirect URI:
+https://premium-calculator-f3k3609mr-dmeherpics-7479.vercel.app/api/auth/upstox/callback
+
+Vercel Environment Variables required:
+UPSTOX_CLIENT_ID = Upstox API Key
+UPSTOX_CLIENT_SECRET = Upstox API Secret
+UPSTOX_REDIRECT_URI = the exact Redirect URI above (recommended)
+
+Do not open server.js directly. Deploy the whole project.

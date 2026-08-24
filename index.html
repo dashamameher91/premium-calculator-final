@@ -1,0 +1,74 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Premium Calculator - Phase 3 Live</title>
+<style>
+body{font-family:Arial;margin:0;background:#f4f6f8;color:#17202a}.wrap{max-width:900px;margin:30px auto;padding:18px}.card{background:white;padding:28px;border-radius:18px;box-shadow:0 8px 30px #0001}h1{margin:0 0 5px}.sub{color:#68727d;margin-bottom:22px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}label{font-weight:600;display:block;margin-bottom:7px}input,select{width:100%;padding:12px;box-sizing:border-box;border:1px solid #ccd3da;border-radius:10px;font-size:16px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#17202a;color:#fff;font-weight:700;font-size:16px;margin-top:16px}.status{margin:16px 0;padding:12px;border-radius:10px;background:#fff8e6}.ok{background:#eaf7ed}
+table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #dfe4e8;border-radius:14px;overflow:hidden;margin-top:22px}th,td{padding:13px;text-align:center;border-bottom:1px solid #e5e9ed}th{background:#f0f3f6}tr:last-child td{border-bottom:0}.premium{font-weight:700;font-size:18px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}}
+</style></head><body><div class="wrap"><div class="card">
+<h1>Premium Calculator</h1><div class="sub">Phase 3 — Live Upstox Data</div>
+<div class="grid">
+<div><label>CE / PE</label><select id="side"><option>CE</option><option>PE</option></select></div>
+<div><label>Strike Price</label><input id="strike" value="25000"></div>
+<div><label>Expiry</label><input id="expiry" type="date"></div>
+</div>
+<button id="connect">Connect Upstox</button><div id="status" class="status">Checking connection...</div>
+<div class="grid" style="margin-top:18px">
+<div><label>Option Symbol / Key</label><input id="symbol" readonly value="—"></div>
+<div><label>Live Premium</label><input id="premium" readonly value="—"></div>
+<div><label>Live Delta</label><input id="delta" readonly value="—"></div>
+</div>
+<button id="fetch">Find Selected Option & Fetch Live Data</button>
+<table><thead><tr><th>Level</th><th>Index Level</th><th>Premium Level</th></tr></thead><tbody>
+<tr><td>SL</td><td><input id="sl" value="24900"></td><td class="premium" id="psl">—</td></tr>
+<tr><td>Entry</td><td><input id="entry" value="25000"></td><td class="premium" id="pentry">—</td></tr>
+<tr><td>Target</td><td><input id="target" value="25200"></td><td class="premium" id="ptarget">—</td></tr>
+</tbody></table>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+function setStatus(t,ok=false){$("status").textContent=t;$("status").className="status"+(ok?" ok":"")}
+async function status(){const r=await fetch("/api/status");const d=await r.json();if(d.connected)setStatus("Upstox connected.",true);else setStatus("Not connected — connect Upstox first.")}
+$("connect").onclick=()=>location.href="/auth/upstox";
+async function fetchOption(){
+ const ex=$("expiry").value;if(!ex)return setStatus("Select expiry first.");
+ const r=await fetch(`/api/option-chain?instrument_key=NSE_INDEX%7CNifty%2050&expiry_date=${ex}`);
+ const d=await r.json();if(!r.ok)return setStatus(d.error||"Option chain request failed.");
+ const rows=d.data||[];const strike=Number($("strike").value),side=$("side").value;
+ const row=rows.find(x=>Number(x.strike_price)===strike);if(!row)return setStatus("Selected strike not found for this expiry.");
+ const opt=side==="CE"?row.call_options:row.put_options;
+ if(!opt)return setStatus("Selected option not available.");
+ $("symbol").value=opt.instrument_key||"—";
+ const md=opt.market_data||{},g=opt.option_greeks||{};
+ $("premium").value=md.ltp??"—";$("delta").value=g.delta??"—";calculate();
+ setStatus("Live option data fetched from Upstox.",true);
+}
+function calculate(){
+ const e=+$("entry").value,s=+$("sl").value,t=+$("target").value,p=+$("premium").value,d=+$("delta").value;
+ if(![e,s,t,p,d].every(Number.isFinite))return;
+ const sd=$("side").value==="CE"?d:-d;
+ $("pentry").textContent="₹"+p.toFixed(2);$("psl").textContent="₹"+(p+(s-e)*sd).toFixed(2);$("ptarget").textContent="₹"+(p+(t-e)*sd).toFixed(2);
+}
+$("fetch").onclick=fetchOption;$("side").onchange=calculate;
+async function loadExpiries(){
+  const select=$("expiry");
+  try{
+    const r=await fetch("/api/expiries?instrument_key=NSE_INDEX%7CNifty%2050");
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||"Could not load expiry dates");
+    const dates=d.data||[];
+    select.innerHTML="";
+    if(!dates.length){select.innerHTML='<option value="">No expiry dates found</option>';return;}
+    dates.forEach(x=>{
+      const o=document.createElement("option");
+      o.value=x;o.textContent=x;select.appendChild(o);
+    });
+  }catch(e){
+    select.innerHTML='<option value="">Connect Upstox to load expiries</option>';
+  }
+}
+const q=new URLSearchParams(location.search);
+if(q.get("connected")==="1")setStatus("Upstox connected.",true);else status();
+loadExpiries();
+</script></body></html>
